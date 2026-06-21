@@ -1,0 +1,129 @@
+## ============================================================
+## Infant Gut Microbiome Pipeline – Docker Compose
+## Mac M4 (ARM64) compatible | Hall Lab / THRIVE style
+## ============================================================
+## Usage:
+##   docker compose -f docker-compose.yml up -d qiime2
+##   docker compose -f docker-compose.yml up -d metaphlan
+##   docker compose -f docker-compose.yml run --rm kraken2 bash
+
+services:
+
+  ## ─── 16S rRNA: QIIME2 (DADA2, diversity, taxonomy) ────────
+  qiime2:
+    image: quay.io/qiime2/amplicon:2024.5
+    platform: linux/amd64          # Rosetta on M4 – works fine for CLI tools
+    container_name: qiime2
+    volumes:
+      - ../data:/data               # mount raw data
+      - ../results:/results         # outputs go here
+    environment:
+      - TMPDIR=/tmp
+    working_dir: /data
+    stdin_open: true
+    tty: true
+    command: bash
+
+  ## ─── Quality Control: FastQC + FastP ───────────────────────
+  fastqc:
+    image: staphb/fastqc:latest
+    platform: linux/amd64
+    container_name: fastqc
+    volumes:
+      - ../data:/data
+      - ../results/qc:/results/qc
+    working_dir: /data
+
+  fastp:
+    image: biocontainers/fastp:v0.20.1_cv1
+    platform: linux/amd64
+    container_name: fastp
+    volumes:
+      - ../data:/data
+      - ../results/qc:/results/qc
+
+  ## ─── Host Removal: Hostile ─────────────────────────────────
+  hostile:
+    image: ghcr.io/bede/hostile:latest
+    platform: linux/amd64
+    container_name: hostile
+    volumes:
+      - ../data:/data
+      - ../results/host_removed:/results/host_removed
+      - hostile_db:/hostile_db      # cached human genome index
+    environment:
+      - HOSTILE_CACHE=/hostile_db
+
+  ## ─── MGS Assembly: MEGAHIT ─────────────────────────────────
+  megahit:
+    image: vout/megahit:latest
+    platform: linux/amd64
+    container_name: megahit
+    volumes:
+      - ../data:/data
+      - ../results/assembly:/results/assembly
+
+  ## ─── Taxonomic Profiling: MetaPhlAn4 + ChocoPhlAn DB ──────
+  metaphlan:
+    image: biobakery/metaphlan:4.1.0
+    platform: linux/amd64
+    container_name: metaphlan
+    volumes:
+      - ../data:/data
+      - ../results/taxonomy:/results/taxonomy
+      - metaphlan_db:/biobakery/metaphlan_databases   # ~25 GB
+    working_dir: /data
+
+  ## ─── Taxonomic Profiling: Kraken2 + Bracken ────────────────
+  kraken2:
+    image: staphb/kraken2:latest
+    platform: linux/amd64
+    container_name: kraken2
+    volumes:
+      - ../data:/data
+      - ../results/kraken2:/results/kraken2
+      - kraken2_db:/kraken2_db      # standard DB ~70 GB (or minikraken ~8 GB)
+    environment:
+      - KRAKEN2_DB_PATH=/kraken2_db
+
+  ## ─── Functional Profiling: HUMAnN3 ────────────────────────
+  humann:
+    image: biobakery/humann:3.9
+    platform: linux/amd64
+    container_name: humann
+    volumes:
+      - ../data:/data
+      - ../results/humann:/results/humann
+      - humann_db:/humann_dbs       # ~25 GB total (chocophlan + uniref)
+    working_dir: /data
+
+  ## ─── Binning: CONCOCT ──────────────────────────────────────
+  concoct:
+    image: quay.io/biocontainers/concoct:1.1.0--py37h8902056_0
+    platform: linux/amd64
+    container_name: concoct
+    volumes:
+      - ../data:/data
+      - ../results/bins:/results/bins
+
+  ## ─── R / Bioconductor for Analysis ─────────────────────────
+  ## Includes: vegan, phyloseq, ALDEx2, ggplot2, ANCOM-BC2
+  r_analysis:
+    image: bioconductor/bioconductor_docker:RELEASE_3_19
+    platform: linux/amd64
+    container_name: r_analysis
+    ports:
+      - "8787:8787"                 # RStudio Server at http://localhost:8787
+    volumes:
+      - ../r_analysis:/home/rstudio/analysis
+      - ../results:/home/rstudio/results
+      - ../data:/home/rstudio/data
+    environment:
+      - DISABLE_AUTH=true           # dev only; set password for production
+      - ROOT=true
+
+volumes:
+  hostile_db:
+  metaphlan_db:
+  kraken2_db:
+  humann_db:

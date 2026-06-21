@@ -1,0 +1,4 @@
+sample-id	forward-absolute-filepath	reverse-absolute-filepath
+SRR8115853	/data/raw/SRR8115853_1.fastq.gz	/data/raw/SRR8115853_2.fastq.gz
+SRR8115938	/data/raw/SRR8115938_1.fastq.gz	/data/raw/SRR8115938_2.fastq.gz
+SRR8120881	/data/raw/SRR8120881_1.fastq.gz	/data/raw/SRR8120881_2.fastq.gz

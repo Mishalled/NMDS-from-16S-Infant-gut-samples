@@ -1,8 +1,10 @@
 === PermANOVA: Country effect ===
-No residual component
+Permutation test for adonis under reduced model
+Permutation: free
+Number of permutations: 9999
 
 adonis2(formula = formula_full, data = sample_data_df, permutations = permutations, method = "bray")
-         Df SumOfSqs R2 F Pr(>F)
-Model     2  0.84698  1         
-Residual  0  0.00000  0         
-Total     2  0.84698  1         
+         Df SumOfSqs      R2      F Pr(>F)
+Model     2  0.94774 0.30416 1.0928 0.2417
+Residual  5  2.16815 0.69584              
+Total     7  3.11589 1.00000              
